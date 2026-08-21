@@ -1,0 +1,1250 @@
+#include <WiFi.h>
+#include <WebServer.h>
+#include <Preferences.h>
+
+const char* AP_SSID = "Technician-RPG";
+const char* AP_PASSWORD = "12345678";
+
+WebServer server(80);
+Preferences prefs;
+
+// ==============================
+// PLAYER
+// ==============================
+
+int level = 1;
+int xp = 0;
+int coins = 30;
+
+int maxHP = 100;
+int hp = 100;
+
+int maxMP = 30;
+int mp = 30;
+
+int attackPower = 15;
+int armor = 3;
+
+int potions = 3;
+
+int weaponLevel = 1;
+int armorLevel = 1;
+
+int area = 1;
+
+// ==============================
+// ENEMY
+// ==============================
+
+String enemyName = "";
+int enemyHP = 0;
+int enemyMaxHP = 0;
+int enemyAttack = 0;
+int enemyArmor = 0;
+int enemyXP = 0;
+int enemyCoins = 0;
+
+bool inBattle = false;
+bool bossBattleActive = false;
+bool defending = false;
+
+String message = "Welcome to Technician RPG.";
+
+// ==============================
+// SAVE
+// ==============================
+
+void saveGame() {
+
+  prefs.begin("rpg", false);
+
+  prefs.putInt("level", level);
+  prefs.putInt("xp", xp);
+  prefs.putInt("coins", coins);
+
+  prefs.putInt("maxhp", maxHP);
+  prefs.putInt("hp", hp);
+
+  prefs.putInt("maxmp", maxMP);
+  prefs.putInt("mp", mp);
+
+  prefs.putInt("attack", attackPower);
+  prefs.putInt("armor", armor);
+
+  prefs.putInt("potions", potions);
+
+  prefs.putInt("weapon", weaponLevel);
+  prefs.putInt("armorlvl", armorLevel);
+
+  prefs.putInt("area", area);
+
+  prefs.end();
+}
+
+void loadGame() {
+
+  prefs.begin("rpg", true);
+
+  level = prefs.getInt("level", 1);
+  xp = prefs.getInt("xp", 0);
+  coins = prefs.getInt("coins", 30);
+
+  maxHP = prefs.getInt("maxhp", 100);
+  hp = prefs.getInt("hp", maxHP);
+
+  maxMP = prefs.getInt("maxmp", 30);
+  mp = prefs.getInt("mp", maxMP);
+
+  attackPower = prefs.getInt("attack", 15);
+  armor = prefs.getInt("armor", 3);
+
+  potions = prefs.getInt("potions", 3);
+
+  weaponLevel = prefs.getInt("weapon", 1);
+  armorLevel = prefs.getInt("armorlvl", 1);
+
+  area = prefs.getInt("area", 1);
+
+  prefs.end();
+}
+
+// ==============================
+// RESET
+// ==============================
+
+void resetGame() {
+
+  level = 1;
+  xp = 0;
+  coins = 30;
+
+  maxHP = 100;
+  hp = 100;
+
+  maxMP = 30;
+  mp = 30;
+
+  attackPower = 15;
+  armor = 3;
+
+  potions = 3;
+
+  weaponLevel = 1;
+  armorLevel = 1;
+
+  area = 1;
+
+  inBattle = false;
+  bossBattleActive = false;
+
+  message = "New game started.";
+
+  saveGame();
+}
+
+// ==============================
+// LEVEL
+// ==============================
+
+int xpRequired() {
+  return level * 100;
+}
+
+void levelCheck() {
+
+  while (xp >= xpRequired()) {
+
+    xp -= xpRequired();
+
+    level++;
+
+    maxHP += 20;
+    maxMP += 5;
+
+    attackPower += 4;
+    armor += 1;
+
+    hp = maxHP;
+    mp = maxMP;
+
+    message = "Level up! You reached level " + String(level) + ".";
+
+  }
+}
+
+// ==============================
+// ENEMY CREATION
+// ==============================
+
+void createEnemy() {
+
+  int roll = random(0, 3);
+
+  if (area == 1) {
+
+    if (roll == 0) {
+
+      enemyName = "Wild Slime";
+      enemyMaxHP = 45;
+      enemyAttack = 8;
+      enemyArmor = 1;
+      enemyXP = 30;
+      enemyCoins = 8;
+
+    } else if (roll == 1) {
+
+      enemyName = "Angry Chicken";
+      enemyMaxHP = 35;
+      enemyAttack = 10;
+      enemyArmor = 0;
+      enemyXP = 25;
+      enemyCoins = 10;
+
+    } else {
+
+      enemyName = "Forest Goblin";
+      enemyMaxHP = 60;
+      enemyAttack = 12;
+      enemyArmor = 2;
+      enemyXP = 40;
+      enemyCoins = 15;
+    }
+
+  } else if (area == 2) {
+
+    if (roll < 2) {
+
+      enemyName = "Stone Goblin";
+      enemyMaxHP = 85;
+      enemyAttack = 17;
+      enemyArmor = 5;
+      enemyXP = 65;
+      enemyCoins = 20;
+
+    } else {
+
+      enemyName = "Dark Wolf";
+      enemyMaxHP = 75;
+      enemyAttack = 20;
+      enemyArmor = 3;
+      enemyXP = 70;
+      enemyCoins = 25;
+    }
+
+  } else if (area == 3) {
+
+    if (roll < 2) {
+
+      enemyName = "Skeleton Knight";
+      enemyMaxHP = 120;
+      enemyAttack = 25;
+      enemyArmor = 7;
+      enemyXP = 100;
+      enemyCoins = 35;
+
+    } else {
+
+      enemyName = "Dark Mage";
+      enemyMaxHP = 90;
+      enemyAttack = 32;
+      enemyArmor = 4;
+      enemyXP = 110;
+      enemyCoins = 40;
+    }
+
+  } else if (area == 4) {
+
+    if (roll < 2) {
+
+      enemyName = "Shadow Beast";
+      enemyMaxHP = 160;
+      enemyAttack = 35;
+      enemyArmor = 9;
+      enemyXP = 150;
+      enemyCoins = 55;
+
+    } else {
+
+      enemyName = "Elite Knight";
+      enemyMaxHP = 190;
+      enemyAttack = 30;
+      enemyArmor = 12;
+      enemyXP = 170;
+      enemyCoins = 65;
+    }
+
+  } else {
+
+    enemyName = "Ancient Guardian";
+    enemyMaxHP = 240;
+    enemyAttack = 42;
+    enemyArmor = 15;
+    enemyXP = 250;
+    enemyCoins = 100;
+  }
+
+  enemyMaxHP += (level - 1) * 10;
+  enemyAttack += (level - 1) * 2;
+
+  enemyHP = enemyMaxHP;
+
+  inBattle = true;
+  bossBattleActive = false;
+
+  message = "A " + enemyName + " appeared.";
+}
+
+// ==============================
+// BOSS
+// ==============================
+
+void createBoss() {
+
+  enemyName = "Dragon Lord";
+
+  enemyMaxHP = 500 + level * 25;
+  enemyHP = enemyMaxHP;
+
+  enemyAttack = 55 + level * 3;
+  enemyArmor = 18 + level;
+
+  enemyXP = 500;
+  enemyCoins = 300;
+
+  inBattle = true;
+  bossBattleActive = true;
+
+  message = "The Dragon Lord has appeared.";
+}
+
+// ==============================
+// PLAYER ATTACK
+// ==============================
+
+void attackEnemy() {
+
+  if (!inBattle)
+    return;
+
+  int damage = random(
+    max(1, attackPower - 4),
+    attackPower + 9
+  );
+
+  bool critical = random(0, 100) < 15;
+
+  if (critical)
+    damage *= 2;
+
+  damage -= enemyArmor;
+
+  if (damage < 1)
+    damage = 1;
+
+  enemyHP -= damage;
+
+  if (critical) {
+    message = "Critical hit! You dealt " +
+              String(damage) + " damage.";
+  } else {
+    message = "You dealt " +
+              String(damage) + " damage.";
+  }
+
+  if (enemyHP <= 0) {
+
+    enemyHP = 0;
+
+    xp += enemyXP;
+    coins += enemyCoins;
+
+    inBattle = false;
+
+    message += " Victory! +" +
+               String(enemyXP) +
+               " XP and +" +
+               String(enemyCoins) +
+               " coins.";
+
+    levelCheck();
+
+    saveGame();
+
+    return;
+  }
+
+  enemyTurn();
+
+  saveGame();
+}
+
+// ==============================
+// DEFEND
+// ==============================
+
+void defendPlayer() {
+
+  if (!inBattle)
+    return;
+
+  defending = true;
+
+  message = "You defended.";
+
+  enemyTurn();
+
+  saveGame();
+}
+
+// ==============================
+// HEAL
+// ==============================
+
+void healPlayer() {
+
+  if (!inBattle)
+    return;
+
+  if (potions <= 0) {
+
+    message = "You have no potions.";
+    return;
+  }
+
+  if (hp >= maxHP) {
+
+    message = "Your HP is already full.";
+    return;
+  }
+
+  potions--;
+
+  int amount = 35 + level * 5;
+
+  hp += amount;
+
+  if (hp > maxHP)
+    hp = maxHP;
+
+  message = "You restored " +
+            String(amount) +
+            " HP.";
+
+  enemyTurn();
+
+  saveGame();
+}
+
+// ==============================
+// SPECIAL ATTACK
+// ==============================
+
+void specialAttack() {
+
+  if (!inBattle)
+    return;
+
+  if (mp < 10) {
+
+    message = "Not enough MP.";
+    return;
+  }
+
+  mp -= 10;
+
+  int damage = attackPower * 2;
+  damage -= enemyArmor / 2;
+
+  if (damage < 1)
+    damage = 1;
+
+  enemyHP -= damage;
+
+  message = "Power Strike dealt " +
+            String(damage) +
+            " damage.";
+
+  if (enemyHP <= 0) {
+
+    enemyHP = 0;
+
+    xp += enemyXP;
+    coins += enemyCoins;
+
+    inBattle = false;
+
+    message += " Victory! +" +
+               String(enemyXP) +
+               " XP and +" +
+               String(enemyCoins) +
+               " coins.";
+
+    levelCheck();
+
+    saveGame();
+
+    return;
+  }
+
+  enemyTurn();
+
+  saveGame();
+}
+
+// ==============================
+// ENEMY TURN
+// ==============================
+
+void enemyTurn() {
+
+  if (!inBattle)
+    return;
+
+  int damage;
+
+  if (random(0, 100) < 15) {
+
+    damage = enemyAttack + 10;
+
+  } else {
+
+    damage = random(
+      max(1, enemyAttack - 5),
+      enemyAttack + 6
+    );
+  }
+
+  damage -= armor;
+
+  if (damage < 1)
+    damage = 1;
+
+  if (defending) {
+
+    damage /= 2;
+
+    if (damage < 1)
+      damage = 1;
+
+    defending = false;
+
+    message += " The enemy attacked, but your defense reduced the damage.";
+
+  }
+
+  hp -= damage;
+
+  if (hp <= 0) {
+
+    hp = 0;
+
+    inBattle = false;
+
+    coins /= 2;
+
+    hp = maxHP / 2;
+    mp = maxMP;
+
+    message += " You were defeated and lost half your coins.";
+
+  } else {
+
+    message += " Enemy dealt " +
+               String(damage) +
+               " damage.";
+
+  }
+}
+
+// ==============================
+// RUN
+// ==============================
+
+void runBattle() {
+
+  if (!inBattle)
+    return;
+
+  if (bossBattleActive) {
+
+    message = "You cannot run from the Dragon Lord.";
+    return;
+  }
+
+  if (random(0, 100) < 50) {
+
+    inBattle = false;
+    message = "You escaped.";
+
+  } else {
+
+    message = "You failed to escape.";
+
+    enemyTurn();
+  }
+
+  saveGame();
+}
+
+// ==============================
+// ADVENTURE
+// ==============================
+
+void adventure() {
+
+  if (inBattle) {
+    message = "You are already in battle.";
+    return;
+  }
+
+  int event = random(0, 100);
+
+  if (event < 65) {
+
+    createEnemy();
+
+  } else if (event < 80) {
+
+    int found = random(10, 40);
+
+    coins += found;
+
+    message = "You found " +
+              String(found) +
+              " coins.";
+
+    saveGame();
+
+  } else if (event < 90) {
+
+    int heal = random(10, 31);
+
+    hp += heal;
+
+    if (hp > maxHP)
+      hp = maxHP;
+
+    message = "You found a healing herb.";
+
+    saveGame();
+
+  } else {
+
+    message = "Nothing happened.";
+  }
+}
+
+// ==============================
+// SHOP
+// ==============================
+
+void buyPotion() {
+
+  if (coins >= 20) {
+
+    coins -= 20;
+    potions++;
+
+    message = "Potion purchased.";
+
+  } else {
+
+    message = "Not enough coins.";
+  }
+
+  saveGame();
+}
+
+void upgradeWeapon() {
+
+  int price = 100 + weaponLevel * 50;
+
+  if (coins >= price) {
+
+    coins -= price;
+
+    weaponLevel++;
+
+    attackPower += 8;
+
+    message = "Weapon upgraded to level " +
+              String(weaponLevel) + ".";
+
+  } else {
+
+    message = "Not enough coins.";
+  }
+
+  saveGame();
+}
+
+void upgradeArmor() {
+
+  int price = 100 + armorLevel * 50;
+
+  if (coins >= price) {
+
+    coins -= price;
+
+    armorLevel++;
+
+    armor += 3;
+
+    message = "Armor upgraded to level " +
+              String(armorLevel) + ".";
+
+  } else {
+
+    message = "Not enough coins.";
+  }
+
+  saveGame();
+}
+
+void fullHeal() {
+
+  if (coins >= 30) {
+
+    coins -= 30;
+
+    hp = maxHP;
+    mp = maxMP;
+
+    message = "You are fully healed.";
+
+  } else {
+
+    message = "Not enough coins.";
+  }
+
+  saveGame();
+}
+
+// ==============================
+// TRAVEL
+// ==============================
+
+void travelTo(int destination) {
+
+  if (destination < 1 || destination > 5) {
+
+    message = "Invalid area.";
+    return;
+  }
+
+  if (destination > area + 1) {
+
+    message = "That area is locked.";
+    return;
+  }
+
+  area = destination;
+
+  message = "You traveled to area " +
+            String(area) + ".";
+
+  saveGame();
+}
+
+// ==============================
+// WEBPAGE
+// ==============================
+
+String page() {
+
+  String html = R"rawliteral(
+<!DOCTYPE html>
+<html>
+<head>
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Technician RPG</title>
+
+<style>
+
+body {
+  background: #111;
+  color: #eee;
+  font-family: Arial, sans-serif;
+  margin: 0;
+  padding: 15px;
+}
+
+.container {
+  max-width: 600px;
+  margin: auto;
+}
+
+h1 {
+  text-align: center;
+  color: #fff;
+}
+
+.card {
+  background: #1d1d1d;
+  border: 1px solid #444;
+  border-radius: 12px;
+  padding: 15px;
+  margin-bottom: 15px;
+}
+
+.stat {
+  margin: 7px 0;
+}
+
+.bar {
+  height: 18px;
+  background: #333;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.hp {
+  height: 100%;
+  background: #d33;
+}
+
+.mp {
+  height: 100%;
+  background: #3577d4;
+}
+
+.xp {
+  height: 100%;
+  background: #c99b25;
+}
+
+button {
+  width: 100%;
+  padding: 14px;
+  margin: 5px 0;
+  border: none;
+  border-radius: 8px;
+  background: #333;
+  color: white;
+  font-size: 16px;
+}
+
+button:active {
+  background: #555;
+}
+
+.message {
+  background: #222;
+  border-left: 4px solid #888;
+  padding: 12px;
+}
+
+.locked {
+  opacity: 0.4;
+}
+
+.enemy {
+  border: 1px solid #733;
+}
+
+.small {
+  font-size: 13px;
+  color: #aaa;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>TECHNICIAN RPG</h1>
+
+)rawliteral";
+
+  // PLAYER CARD
+
+  html += "<div class='card'>";
+
+  html += "<h2>Player</h2>";
+
+  html += "<div>Level: " + String(level) + "</div>";
+
+  html += "<div class='stat'>HP: " +
+          String(hp) + "/" +
+          String(maxHP) +
+          "</div>";
+
+  html += "<div class='bar'><div class='hp' style='width:" +
+          String((hp * 100) / maxHP) +
+          "%'></div></div>";
+
+  html += "<div class='stat'>MP: " +
+          String(mp) + "/" +
+          String(maxMP) +
+          "</div>";
+
+  html += "<div class='bar'><div class='mp' style='width:" +
+          String((mp * 100) / maxMP) +
+          "%'></div></div>";
+
+  html += "<div class='stat'>XP: " +
+          String(xp) + "/" +
+          String(xpRequired()) +
+          "</div>";
+
+  html += "<div class='bar'><div class='xp' style='width:" +
+          String((xp * 100) / xpRequired()) +
+          "%'></div></div>";
+
+  html += "<br>";
+
+  html += "Attack: " + String(attackPower) + "<br>";
+  html += "Armor: " + String(armor) + "<br>";
+  html += "Coins: " + String(coins) + "<br>";
+  html += "Potions: " + String(potions) + "<br>";
+  html += "Weapon Level: " + String(weaponLevel) + "<br>";
+  html += "Armor Level: " + String(armorLevel) + "<br>";
+  html += "Area: " + String(area);
+
+  html += "</div>";
+
+  // MESSAGE
+
+  html += "<div class='card message'>";
+  html += message;
+  html += "</div>";
+
+  // ENEMY
+
+  if (inBattle) {
+
+    html += "<div class='card enemy'>";
+
+    html += "<h2>Enemy</h2>";
+
+    html += "<h3>" + enemyName + "</h3>";
+
+    html += "HP: " +
+            String(enemyHP) +
+            "/" +
+            String(enemyMaxHP);
+
+    html += "<div class='bar'><div class='hp' style='width:" +
+            String((enemyHP * 100) / enemyMaxHP) +
+            "%'></div></div>";
+
+    html += "<br>";
+
+    html += "<button onclick=\"location.href='/attack'\">Attack</button>";
+
+    html += "<button onclick=\"location.href='/defend'\">Defend</button>";
+
+    html += "<button onclick=\"location.href='/heal'\">Use Potion</button>";
+
+    html += "<button onclick=\"location.href='/special'\">Special Attack</button>";
+
+    html += "<button onclick=\"location.href='/run'\">Run</button>";
+
+    html += "</div>";
+
+  } else {
+
+    // ADVENTURE
+
+    html += "<div class='card'>";
+
+    html += "<h2>Adventure</h2>";
+
+    html += "<button onclick=\"location.href='/adventure'\">Explore</button>";
+
+    html += "</div>";
+
+    // SHOP
+
+    html += "<div class='card'>";
+
+    html += "<h2>Shop</h2>";
+
+    html += "<button onclick=\"location.href='/potion'\">Buy Potion - 20 coins</button>";
+
+    html += "<button onclick=\"location.href='/weapon'\">Upgrade Weapon</button>";
+
+    html += "<button onclick=\"location.href='/armor'\">Upgrade Armor</button>";
+
+    html += "<button onclick=\"location.href='/fullheal'\">Full Heal - 30 coins</button>";
+
+    html += "</div>";
+
+    // MAP
+
+    html += "<div class='card'>";
+
+    html += "<h2>Map</h2>";
+
+    for (int i = 1; i <= 5; i++) {
+
+      if (i <= area + 1) {
+
+        html += "<button onclick=\"location.href='/travel?area=";
+        html += String(i);
+        html += "'\">Travel to Area ";
+        html += String(i);
+        html += "</button>";
+
+      } else {
+
+        html += "<button class='locked' disabled>Area ";
+        html += String(i);
+        html += " Locked</button>";
+
+      }
+    }
+
+    html += "</div>";
+
+    // BOSS
+
+    html += "<div class='card'>";
+
+    html += "<h2>Boss</h2>";
+
+    if (area == 5) {
+
+      html += "<button onclick=\"location.href='/boss'\">Fight Dragon Lord</button>";
+
+    } else {
+
+      html += "<button disabled class='locked'>Reach Area 5</button>";
+
+    }
+
+    html += "</div>";
+
+  }
+
+  // SAVE / RESET
+
+  html += "<div class='card'>";
+
+  html += "<button onclick=\"location.href='/save'\">Save Game</button>";
+
+  html += "<button onclick=\"if(confirm('Reset all progress?')) location.href='/reset'\">Reset Game</button>";
+
+  html += "</div>";
+
+  html += R"rawliteral(
+
+<div class="small">
+ESP32-C3 local RPG server<br>
+No internet connection required.
+</div>
+
+</div>
+
+</body>
+</html>
+)rawliteral";
+
+  return html;
+}
+
+// ==============================
+// WEB ROUTES
+// ==============================
+
+void sendPage() {
+
+  server.send(
+    200,
+    "text/html",
+    page()
+  );
+}
+
+void routeAttack() {
+
+  attackEnemy();
+
+  sendPage();
+}
+
+void routeDefend() {
+
+  defendPlayer();
+
+  sendPage();
+}
+
+void routeHeal() {
+
+  healPlayer();
+
+  sendPage();
+}
+
+void routeSpecial() {
+
+  specialAttack();
+
+  sendPage();
+}
+
+void routeRun() {
+
+  runBattle();
+
+  sendPage();
+}
+
+void routeAdventure() {
+
+  adventure();
+
+  sendPage();
+}
+
+void routePotion() {
+
+  buyPotion();
+
+  sendPage();
+}
+
+void routeWeapon() {
+
+  upgradeWeapon();
+
+  sendPage();
+}
+
+void routeArmor() {
+
+  upgradeArmor();
+
+  sendPage();
+}
+
+void routeFullHeal() {
+
+  fullHeal();
+
+  sendPage();
+}
+
+void routeBoss() {
+
+  if (area == 5 && !inBattle) {
+
+    createBoss();
+
+  } else {
+
+    message = "You cannot fight the boss here.";
+  }
+
+  sendPage();
+}
+
+void routeTravel() {
+
+  if (server.hasArg("area")) {
+
+    int destination =
+      server.arg("area").toInt();
+
+    travelTo(destination);
+  }
+
+  sendPage();
+}
+
+void routeSave() {
+
+  saveGame();
+
+  message = "Game saved.";
+
+  sendPage();
+}
+
+void routeReset() {
+
+  resetGame();
+
+  sendPage();
+}
+
+// ==============================
+// SETUP
+// ==============================
+
+void setup() {
+
+  Serial.begin(115200);
+
+  delay(1000);
+
+  randomSeed(
+    micros()
+  );
+
+  loadGame();
+
+  WiFi.mode(WIFI_AP);
+
+  WiFi.softAP(
+    AP_SSID,
+    AP_PASSWORD
+  );
+
+  Serial.println();
+  Serial.println("==============================");
+  Serial.println("TECHNICIAN RPG");
+  Serial.println("==============================");
+
+  Serial.print("WiFi: ");
+  Serial.println(AP_SSID);
+
+  Serial.print("Password: ");
+  Serial.println(AP_PASSWORD);
+
+  Serial.print("IP address: ");
+  Serial.println(WiFi.softAPIP());
+
+  server.on("/", sendPage);
+
+  server.on("/attack", routeAttack);
+  server.on("/defend", routeDefend);
+  server.on("/heal", routeHeal);
+  server.on("/special", routeSpecial);
+  server.on("/run", routeRun);
+
+  server.on("/adventure", routeAdventure);
+
+  server.on("/potion", routePotion);
+  server.on("/weapon", routeWeapon);
+  server.on("/armor", routeArmor);
+  server.on("/fullheal", routeFullHeal);
+
+  server.on("/boss", routeBoss);
+
+  server.on("/travel", routeTravel);
+
+  server.on("/save", routeSave);
+  server.on("/reset", routeReset);
+
+  server.begin();
+
+  Serial.println("Web server started.");
+
+}
+
+// ==============================
+// LOOP
+// ==============================
+
+void loop() {
+
+  server.handleClient();
+
+}
